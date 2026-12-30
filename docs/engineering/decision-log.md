@@ -22,7 +22,7 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 - **Question / hypothesis:** Establish an architecture-first baseline before implementation.
 - **Context:** New public repository; main initially contained only a starter README.
 - **Attempt:** Add architecture overview, trust model, execution/receipt concepts, roadmap, and initial ADR.
-- **Observed result:** Documentation commit pending; no runtime behavior validated.
+- **Observed result:** Documentation foundation committed to main; no runtime behavior validated.
 - **Decision:** Use Xen + Dom0 + disposable Unikraft DomU as the proposed baseline, subject to qualification gates.
 - **Follow-up:** Define concrete manifest and receipt schemas, then implement a CPU-only vertical slice.
 - **Confidence:** Architectural proposal only.
