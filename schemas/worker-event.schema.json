@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/komfypools/Verifiable-Compute-OS/blob/main/schemas/worker-event.schema.json",
+  "title": "VcOS Worker Event",
+  "description": "Versioned event record. Worker-reported events are not automatically trusted observations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "task_id", "sequence", "event_type", "component_id", "monotonic_ns", "observed_at"],
+  "properties": {
+    "schema_version": { "const": "vcos.worker-event/0.1" },
+    "task_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "event_type": { "enum": ["admitted", "artifact-verified", "worker-provisioned", "capability-granted", "execution-started", "resource-sample", "output-produced", "execution-ended", "worker-fault", "worker-terminated", "teardown-confirmed", "verification-started", "verification-finished"] },
+    "component_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "source_trust": { "enum": ["worker-reported", "dom0-observed", "hypervisor-observed", "verifier-observed", "external-attested"] },
+    "monotonic_ns": { "type": "integer", "minimum": 0 },
+    "observed_at": { "type": "string", "format": "date-time" },
+    "details": { "type": "object", "additionalProperties": { "type": ["string", "number", "integer", "boolean", "null"] } },
+    "previous_event_digest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" },
+    "event_digest": { "type": ["string", "null"], "pattern": "^sha256:[a-f0-9]{64}$" }
+  }
+}
