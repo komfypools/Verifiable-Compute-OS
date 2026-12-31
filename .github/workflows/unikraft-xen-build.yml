@@ -25,6 +25,7 @@ jobs:
       - name: Build Unikraft Xen worker
         uses: unikraft/kraftkit@staging
         with:
+          name: vcos-worker
           workdir: unikraft-worker
           kraftfile: Kraftfile
           arch: x86_64
