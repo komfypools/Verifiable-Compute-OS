@@ -26,8 +26,8 @@ jobs:
         uses: unikraft/kraftkit@staging
         with:
           name: vcos-worker
-          workdir: ${{ github.workspace }}/unikraft-worker
-          kraftfile: ${{ github.workspace }}/unikraft-worker/Kraftfile
+          workdir: /github/workspace/unikraft-worker
+          kraftfile: /github/workspace/unikraft-worker/Kraftfile
           arch: x86_64
           plat: xen
           loglevel: debug
