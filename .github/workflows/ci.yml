@@ -1,4 +1,4 @@
-name: CPU reference slice
+name: CPU reference slice and Xen worker build
 on: [push, pull_request]
 jobs:
  test:
@@ -10,3 +10,15 @@ jobs:
       python-version: "3.12"
    - run: python -m pip install -e .
    - run: python -m unittest discover -s tests -v
+
+ build-xen-worker:
+  runs-on: ubuntu-latest
+  steps:
+   - uses: actions/checkout@v4
+   - name: Build Unikraft Xen worker
+     uses: unikraft/kraftkit@staging
+     with:
+      workdir: unikraft-worker
+      kraftfile: Kraftfile
+      arch: x86_64
+      plat: xen
