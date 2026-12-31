@@ -1,4 +1,4 @@
-name: CPU reference slice and Xen worker build
+name: VCOS tests and Xen worker build
 on: [push, pull_request]
 jobs:
  test:
@@ -15,12 +15,38 @@ jobs:
   runs-on: ubuntu-latest
   steps:
    - uses: actions/checkout@v4
-   - name: Build Unikraft Xen worker
-     uses: unikraft/kraftkit@staging
+   - name: Install Unikraft build dependencies
+     run: |
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends build-essential flex bison libncurses-dev libyaml-dev uuid-runtime git
+   - name: Check out pinned Unikraft catalog-core example
+     env:
+      CATALOG_CORE_COMMIT: 2876cda0bfde0442f90ef0a7c7b9f234e5aaa92e
+      UNIKRAFT_COMMIT: e5997419a9663a9595edf4aa57d721f37308fc8c
+     run: |
+      git clone https://github.com/unikraft/catalog-core.git "$RUNNER_TEMP/catalog-core"
+      git -C "$RUNNER_TEMP/catalog-core" checkout "$CATALOG_CORE_COMMIT"
+      git clone https://github.com/unikraft/unikraft.git "$RUNNER_TEMP/catalog-core/repos/unikraft"
+      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" checkout "$UNIKRAFT_COMMIT"
+   - name: Build VCOS worker for Xen x86_64
+     working-directory: ${{ runner.temp }}/catalog-core/c-hello
+     run: |
+      ./setup.sh
+      cp "$GITHUB_WORKSPACE/unikraft-worker/worker.c" hello.c
+      UK_DEFCONFIG=.scripts/defconfig/xen.x86_64 make defconfig
+      touch Makefile.uk
+      make prepare
+      make -j"$(nproc)"
+      test -s workdir/build/c-hello_xen-x86_64
+      mkdir -p "$GITHUB_WORKSPACE/dist"
+      cp workdir/build/c-hello_xen-x86_64 "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
+      cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
+      sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
+      git -C "$RUNNER_TEMP/catalog-core" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/catalog-core.commit"
+      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/unikraft.commit"
+   - name: Upload Xen worker build artifacts
+     uses: actions/upload-artifact@v4
      with:
-      name: vcos-worker
-      workdir: /github/workspace/unikraft-worker
-      kraftfile: /github/workspace/unikraft-worker/Kraftfile
-      arch: x86_64
-      plat: xen
-      loglevel: debug
+      name: vcos-worker-xen-x86_64
+      path: dist/
+      if-no-files-found: error
