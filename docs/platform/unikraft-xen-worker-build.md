@@ -49,7 +49,10 @@ teardown under failure. No task-supplied code is executed.
 
 ## Current qualification status
 
-- Source build workflow: implemented; awaiting CI result.
-- Xen kernel artifact and digest: pending successful build.
+- Source build workflow: PASS in GitHub Actions run 53055635631.
+- Xen kernel artifact: built and uploaded as artifact ID 18366674586 (70,535-byte ZIP).
+- Kernel SHA-256: `02d81eebca9cb9953caf6242401940a3097b30c4a8d3ea2c1b62a32ec542d425`.
+- Uploaded ZIP SHA-256: `93ece613105cff5475a32001aadac449dc87edd90bc6cb5de82f9254e862484d`.
+- Source revisions: catalog-core `2876cda0bfde0442f90ef0a7c7b9f234e5aaa92e`; Unikraft core `e5997419a9663a9595edf4aa57d721f37308fc8c`.
 - Real Xen boot: requires an actual Xen host; not claimed.
 - Dom0 lifecycle integration: not yet implemented.
