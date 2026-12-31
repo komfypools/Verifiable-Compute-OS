@@ -33,7 +33,7 @@ jobs:
      run: |
       ./setup.sh
       cp "$GITHUB_WORKSPACE/unikraft-worker/worker.c" hello.c
-      UK_DEFCONFIG=.scripts/defconfig/xen.x86_64 make defconfig
+      UK_DEFCONFIG="$PWD/.scripts/defconfig/xen.x86_64" make defconfig
       touch Makefile.uk
       make prepare
       make -j"$(nproc)"
