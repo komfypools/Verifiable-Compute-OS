@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot the VCOS Unikraft worker on a real Xen host and verify its console marker.
+"""Boot the VCOS Unikraft PV worker on a real Xen host and verify its console marker.
 
 Run as a Dom0 account permitted to use xl. This is an integration test, not a
 production worker supervisor.
@@ -40,9 +40,11 @@ def run_checked(argv: list[str], timeout: float = 15.0) -> str:
 
 
 def make_config(name: str, kernel: Path, memory_mib: int, vcpus: int) -> str:
+    # Explicit PV mode: this candidate does not require VT-x/AMD-V.
     # No disks, NICs, passthrough devices, or task-controlled xl directives.
     return (
         f'name = "{name}"\n'
+        'type = "pv"\n'
         f'kernel = "{kernel}"\n'
         f'memory = {memory_mib}\n'
         f'vcpus = {vcpus}\n'
@@ -62,7 +64,6 @@ def capture_ready(xl_path: str, name: str, timeout: float) -> bytes:
     captured = bytearray()
     deadline = time.monotonic() + timeout
     try:
-        # Ensure the console client has had time to attach before unpausing.
         time.sleep(0.25)
         if proc.poll() is not None:
             raise RuntimeError("xl console exited before guest unpause")
@@ -127,21 +128,18 @@ def main() -> int:
     domain: Domain | None = None
     try:
         domain = adapter.create_paused(name)
-        # Attach before unpausing so the first guest console message is not lost.
         console_result: dict[str, bytes] = {}
-
         import threading
         error: list[BaseException] = []
 
         def read_console() -> None:
             try:
                 console_result["output"] = capture_ready(xl_path, name, args.timeout)
-            except BaseException as exc:  # propagate worker-thread failure
+            except BaseException as exc:
                 error.append(exc)
 
         reader = threading.Thread(target=read_console, daemon=True)
         reader.start()
-        # Give the console reader time to attach while the domain is paused.
         time.sleep(0.5)
         adapter.start(domain)
         reader.join(args.timeout + 3)
@@ -156,6 +154,7 @@ def main() -> int:
             "result": "PASS",
             "domain": name,
             "domid_at_create": domain.domid,
+            "guest_mode": "pv",
             "marker": READY.decode(),
             "console_tail": output[-2000:],
             "xl_info": xl_info,
