@@ -1,0 +1,55 @@
+name: Real Xen Dom0 smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_run_id:
+        description: "Successful GitHub Actions run ID containing vcos-worker-xen-x86_64"
+        required: true
+        type: string
+      artifact_name:
+        description: "Build artifact name"
+        required: true
+        default: "vcos-worker-xen-x86_64"
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  xen-dom0-smoke:
+    # Register a dedicated disposable Xen Dom0 runner with these exact labels.
+    # Never use this privileged runner for untrusted pull_request workflows.
+    runs-on: [self-hosted, linux, x64, xen-dom0]
+    timeout-minutes: 5
+    steps:
+      - name: Check out the selected VCOS revision
+        uses: actions/checkout@v4
+
+      - name: Download the previously built Xen kernel
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.artifact_run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: Run real Xen guest boot and lifecycle smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n install -d -o root -g root -m 0700 /etc/vcos/xen
+          sudo -n python3 tools/xen_host_smoke.py \
+            --kernel "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" \
+            --config-root /etc/vcos/xen \
+            --xl /usr/sbin/xl \
+            | tee dist/xen-host-smoke.json
+
+      - name: Preserve host qualification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xen-dom0-smoke-evidence
+          path: dist/xen-host-smoke.json
+          if-no-files-found: ignore

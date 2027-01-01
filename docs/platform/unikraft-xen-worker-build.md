@@ -60,7 +60,12 @@ sudo python3 tools/xen_host_smoke.py \
 ```
 
 Run from a checkout of this PR so that `vcos/xen.py` is importable. The caller
-needs permission to invoke the Xen toolstack. The smoke test is intentionally
+needs permission to invoke the Xen toolstack. A manually dispatched workflow,
+`.github/workflows/xen-host-smoke.yml`, can run the same test on a dedicated
+self-hosted runner labelled `xen-dom0`; it downloads an artifact from a prior
+successful build run and preserves the JSON evidence. Register only a disposable,
+trusted Xen Dom0 for that label, and never run untrusted pull-request code on this
+privileged runner. The smoke test is intentionally
 a one-shot boot probe: the current worker prints its marker and exits; it is
 not yet a persistent task-processing loop. Retain the JSON result and the
 Dom0/Xen version information with the test evidence.
