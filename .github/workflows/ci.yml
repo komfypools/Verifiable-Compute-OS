@@ -9,6 +9,7 @@ jobs:
      with:
       python-version: "3.12"
    - run: python -m pip install -e .
+   - run: bash -n tools/xen_host_preflight.sh
    - run: python -m unittest discover -s tests -v
 
  build-xen-worker:
@@ -28,7 +29,7 @@ jobs:
       git -C "$RUNNER_TEMP/catalog-core" checkout "$CATALOG_CORE_COMMIT"
       git clone https://github.com/unikraft/unikraft.git "$RUNNER_TEMP/catalog-core/repos/unikraft"
       git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" checkout "$UNIKRAFT_COMMIT"
-   - name: Build VCOS worker for Xen x86_64
+   - name: Build VCOS worker for Xen x86_64 PV
      working-directory: ${{ runner.temp }}/catalog-core/c-hello
      run: |
       ./setup.sh
@@ -38,7 +39,12 @@ jobs:
       make prepare
       make -j"$(nproc)"
       test -s workdir/build/c-hello_xen-x86_64
+      grep -qx 'CONFIG_PLAT_XEN=y' .config
+      grep -qx 'CONFIG_ARCH_X86_64=y' .config
+      grep -qx 'CONFIG_XEN_PV=y' .config
+      grep -qx '# CONFIG_XEN_HVMLITE is not set' .config
       mkdir -p "$GITHUB_WORKSPACE/dist"
+      grep -E '^(CONFIG_PLAT_XEN|CONFIG_ARCH_X86_64|CONFIG_XEN_PV|# CONFIG_XEN_HVMLITE)' .config | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
       file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
       readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
       readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
