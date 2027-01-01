@@ -73,10 +73,12 @@ teardown under failure. No task-supplied code is executed.
 
 ## Current qualification status
 
-- Source build workflow: PASS in GitHub Actions run 53055804728; both the build and Python-test jobs passed.
-- Xen kernel artifact: uploaded as artifact ID 18366358386 (70,536-byte ZIP).
-- Kernel SHA-256 for that run: `22883dc5f1b708d78cc8a9e92aabdb54711f78db312e06fddfb0f4ba31d66612`.
-- Uploaded ZIP SHA-256: `2adafca2aee0922e7f281b135e8b6c27581053b01a406ab56f7e0d0395683eeb`.
+- Source build and Python tests: PASS in GitHub Actions run 53062439418.
+- Artifact: [vcos-worker-xen-x86_64](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53062439418/artifacts/18370785039), artifact ID 18370785039 (72,146-byte ZIP).
+- Kernel SHA-256: `ed8a3509e3bbf0889525a08731372c69109a55da3735eebadbe5125102523b84`.
+- Uploaded ZIP SHA-256: `8916f5852aacf5aa0c776935cf089516c3c6d1d5b716975bdaccee6708080ac8`.
+- CI inspected the output as ELF64 little-endian x86-64 `ET_EXEC`, confirmed a `.note.Xen` section, and found the embedded `VCOS_WORKER_READY protocol=1` marker.
+- Earlier successful builds from identical pinned source revisions produced different kernel digests. Bit-for-bit reproducibility remains **unproven**.
 - A prior successful build from the same pinned source commits produced a different kernel SHA-256. Bit-for-bit reproducibility is therefore **not established**; the source/toolchain build works, but the build output still needs a nondeterminism investigation.
 - Source revisions: catalog-core `2876cda0bfde0442f90ef0a7c7b9f234e5aaa92e`; Unikraft core `e5997419a9663a9595edf4aa57d721f37308fc8c`.
 - Real Xen boot: requires an actual Xen host; not claimed.
