@@ -7,7 +7,7 @@ from tools.xen_host_smoke import make_config
 
 
 class XenHostSmokeConfigTests(unittest.TestCase):
-    def test_config_is_minimal_and_has_no_devices(self):
+    def test_config_is_minimal_and_explicitly_pv(self):
         config = make_config(
             "vcos-" + "a" * 32,
             Path("/var/lib/vcos/worker"),
@@ -15,6 +15,7 @@ class XenHostSmokeConfigTests(unittest.TestCase):
             1,
         )
         self.assertIn('kernel = "/var/lib/vcos/worker"', config)
+        self.assertIn('type = "pv"', config)
         self.assertIn("memory = 64", config)
         self.assertIn("vcpus = 1", config)
         self.assertNotIn("vif", config)
