@@ -41,6 +41,30 @@ not a bit-for-bit hermetic build.
 5. Protocol integration — only after stages 1–4, define a bounded worker protocol and
    connect it to task manifests and receipt verification.
 
+## Real Xen host smoke test
+
+The repository includes `tools/xen_host_smoke.py`. It generates a minimal
+administrator-owned domain config (one vCPU, 64 MiB by default, no disks, NICs,
+or passthrough devices), asks the Dom0 adapter to create the domain paused,
+attaches to its Xen console, unpauses it, and requires the exact readiness marker.
+It then destroys the domain if it is still present and independently checks
+that the domain name is absent.
+
+On a disposable x86_64 Xen Dom0, after downloading and extracting the CI artifact:
+
+```sh
+sudo install -d -o root -g root -m 0700 /etc/vcos/xen
+sudo python3 tools/xen_host_smoke.py \
+  --kernel "$PWD/vcos-worker-xen-x86_64" \
+  --config-root /etc/vcos/xen
+```
+
+Run from a checkout of this PR so that `vcos/xen.py` is importable. The caller
+needs permission to invoke the Xen toolstack. The smoke test is intentionally
+a one-shot boot probe: the current worker prints its marker and exits; it is
+not yet a persistent task-processing loop. Retain the JSON result and the
+Dom0/Xen version information with the test evidence.
+
 ## What this does not prove
 
 A successful compile does not prove the guest boots. It does not qualify memory/vCPU

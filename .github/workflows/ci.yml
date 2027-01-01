@@ -38,11 +38,11 @@ jobs:
       make prepare
       make -j"$(nproc)"
       test -s workdir/build/c-hello_xen-x86_64
+      mkdir -p "$GITHUB_WORKSPACE/dist"
       file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
       readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
       readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
       strings workdir/build/c-hello_xen-x86_64 | grep -F 'VCOS_WORKER_READY protocol=1'
-      mkdir -p "$GITHUB_WORKSPACE/dist"
       cp workdir/build/c-hello_xen-x86_64 "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
       cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
       sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
