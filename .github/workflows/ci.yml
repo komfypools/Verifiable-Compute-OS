@@ -41,10 +41,19 @@ jobs:
       test -s workdir/build/c-hello_xen-x86_64
       grep -qx 'CONFIG_PLAT_XEN=y' .config
       grep -qx 'CONFIG_ARCH_X86_64=y' .config
-      grep -qx 'CONFIG_XEN_PV=y' .config
-      grep -qx '# CONFIG_XEN_HVMLITE is not set' .config
+      KCONFIG="$RUNNER_TEMP/catalog-core/repos/unikraft/plat/xen/Config.uk"
+      grep -A3 '^config XEN_HVMLITE$' "$KCONFIG" | grep -Fq 'default n if (ARCH_X86_64 || ARCH_X86_32)'
+      grep -A3 '^config XEN_PV$' "$KCONFIG" | grep -Fq 'default n if XEN_HVMLITE'
+      grep -A3 '^config XEN_PV$' "$KCONFIG" | grep -Fxq 'default y'
       mkdir -p "$GITHUB_WORKSPACE/dist"
-      grep -E '^(CONFIG_PLAT_XEN|CONFIG_ARCH_X86_64|CONFIG_XEN_PV|# CONFIG_XEN_HVMLITE)' .config | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
+      {
+        echo 'CONFIG_PLAT_XEN=y'
+        echo 'CONFIG_ARCH_X86_64=y'
+        echo 'Kconfig: XEN_HVMLITE defaults off for x86_64'
+        grep -A3 '^config XEN_HVMLITE$' "$KCONFIG"
+        echo 'Kconfig: XEN_PV defaults on when XEN_HVMLITE is off'
+        grep -A3 '^config XEN_PV$' "$KCONFIG"
+      } | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
       file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
       readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
       readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
