@@ -8,32 +8,29 @@ with the app entry point replaced by VCOS's readiness-only worker:
 
 `VCOS_WORKER_READY protocol=1`
 
-The worker remains alive after printing readiness, using Unikraft's scheduler sleep between iterations to avoid
-busy-spinning. The worker does not depend on POSIX `sleep()`, which is not
-provided by the selected Unikraft nolibc configuration. It is still not connected to task execution, receipts, or the Dom0 adapter.
+The worker remains alive after printing readiness, using Unikraft's scheduler
+sleep between iterations to avoid busy-spinning. It does not depend on POSIX
+`sleep()`, which is not provided by the selected Unikraft nolibc configuration.
+It is still not connected to task execution, receipts, or the Dom0 adapter.
 
-## Guest mode: explicit Xen PV
+## Guest mode: Xen PV
 
 The pinned catalog-core `c-hello/.scripts/defconfig/xen.x86_64` selects
-`CONFIG_PLAT_XEN=y` and `CONFIG_ARCH_X86_64=y`. In the pinned Unikraft core,
-the x86 Kconfig defaults `XEN_HVMLITE` off and `XEN_PV` on. The resulting
-candidate is therefore intended to be a **64-bit Xen PV guest**, not HVM/PVH.
+`CONFIG_PLAT_XEN=y` and `CONFIG_ARCH_X86_64=y`. The generated configuration
+for the successful build also contains `CONFIG_XEN_PV=y`; HVM-lite is not
+enabled. CI asserts the effective generated settings as well as the pinned
+Kconfig defaults. The candidate is therefore a **64-bit Xen PV guest**, not
+HVM/PVH.
 
-PV guests do not require Intel VT-x / AMD-V. HVM and PVH guests do require
-hardware-assisted virtualization. CI now checks the generated configuration,
-and the real-host smoke harness explicitly requests `type = "pv"` so the
-host test does not silently depend on HVM/PVH support.
-
-This makes an older 64-bit desktop a plausible qualification host even if its
-CPU lacks VT-x. It is not a guarantee: Xen 4.20 host compatibility and the
-actual PV boot/lifecycle still need to be proven on the machine.
+PV guests do not require Intel VT-x / AMD-V. This does not guarantee that an
+older desktop can run Xen as Dom0: host CPU, firmware, chipset, boot mode, and
+the selected Xen release still require qualification.
 
 ## Why this uses the source build
 
 The first KraftKit image attempt successfully built the static root filesystem, but
 packaging failed because the published `base:latest` runtime had no `xen/x86_64`
-variant. The project therefore uses the upstream catalog-core first-principles Xen
-build path rather than assuming a runtime image exists for the target.
+variant. The project therefore uses the upstream catalog-core source build path.
 
 ## Build definition
 
@@ -43,7 +40,7 @@ build path rather than assuming a runtime image exists for the target.
 - Unikraft core commit: `e5997419a9663a9595edf4aa57d721f37308fc8c`
 - App source: `unikraft-worker/worker.c`
 - Build output: `vcos-worker-xen-x86_64`
-- CI artifact includes the kernel, Kconfig, SHA-256 manifest, and source commit IDs.
+- CI artifact includes the kernel, generated Kconfig, SHA-256 manifest, and source commit IDs.
 
 These source commits are pinned in CI. The Ubuntu runner image and apt package
 versions are not yet fully pinned, so this is source-revision reproducibility,
@@ -51,13 +48,14 @@ not a bit-for-bit hermetic build.
 
 ## Validation stages
 
-1. CI build — compile the actual Xen/x86_64 unikernel and upload its binary.
-2. Artifact inspection — verify image format, size, SHA-256, and assert PV configuration.
-3. Real Xen boot — boot the exact artifact on a Xen host and capture the readiness marker.
-4. Lifecycle qualification — create-paused, unpause, observe readiness, destroy, and
-   independently confirm domain absence using the Dom0 adapter.
-5. Protocol integration — only after stages 1–4, define a bounded worker protocol and
-   connect it to task manifests and receipt verification.
+1. CI build — compile the actual Xen/x86_64 unikernel.
+2. Artifact inspection — verify image format, size, SHA-256, embedded marker,
+   and effective PV configuration.
+3. Real Xen boot — boot the exact artifact on a Xen host and capture readiness.
+4. Lifecycle qualification — create-paused, unpause, observe readiness, destroy,
+   and independently confirm domain absence using the Dom0 adapter.
+5. Protocol integration — only after stages 1–4, define a bounded worker protocol
+   and connect it to task manifests and receipt verification.
 
 ## Real Xen host smoke test
 
@@ -81,26 +79,23 @@ Run from a checkout of this PR so that `vcos/xen.py` is importable. The caller
 needs permission to invoke the Xen toolstack. A manually dispatched workflow,
 `.github/workflows/xen-host-smoke.yml`, can run the same test on a dedicated
 self-hosted runner labelled `xen-dom0`; it downloads an artifact from a prior
-successful build run and preserves the JSON evidence. Register only a disposable,
-trusted Xen Dom0 for that label, and never run untrusted pull-request code on this
-privileged runner. The smoke test is a persistent-idle-worker boot/lifecycle probe: the worker
-prints its marker and remains alive, but it is not yet a task-processing loop. Retain the JSON result and Dom0/Xen version information
-with the test evidence.
-
-## What this does not prove
-
-A successful compile does not prove the guest boots. It does not qualify memory/vCPU
-enforcement, networking, storage, grant tables, event channels, console capture, or
-teardown under failure. No task-supplied code is executed.
+successful build run and preserves JSON evidence. Register only a disposable,
+trusted Xen Dom0 for that label, and never run untrusted pull-request code on
+this privileged runner.
 
 ## Current qualification status
 
-- Source build and Python tests: PASS in GitHub Actions run 53062669856.
-- Artifact: [vcos-worker-xen-x86_64](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53062669856/artifacts/18369664396), artifact ID 18369664396.
-- Kernel SHA-256: `8b077379be8a13facdbbe5d49ed43bb4d66807db2a85987593bce01160add7a0`.
-- CI inspected the output as ELF64 little-endian x86-64 `ET_EXEC`, confirmed a `.note.Xen` section, and found the embedded readiness marker.
-- CI run 53219423804 passed both the Python test job and Xen worker build job.
-  The generated PV mode is checked against the pinned Unikraft Kconfig defaults.
-- Earlier successful builds from identical pinned source revisions produced different kernel digests. Bit-for-bit reproducibility remains **unproven**.
-- Real Xen boot: requires an actual Xen host; not claimed.
-- Dom0 lifecycle integration: not yet implemented.
+- CI run [53233221311](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53233221311): both Python tests and the Unikraft Xen worker build passed.
+- Artifact ID: `18438713136`; binary SHA-256:
+  `689f06f86ae7d503736f4f0bc2e33eb8375d7153032384726727343dcd5e452b`.
+- CI inspected the output as ELF64 little-endian x86-64 `ET_EXEC`, confirmed
+  a `.note.Xen` section, and found the embedded readiness marker.
+- The downloaded artifact's generated config independently confirmed
+  `CONFIG_XEN_PV=y`, `CONFIG_PLAT_XEN=y`, and `CONFIG_ARCH_X86_64=y`.
+- The next CI increment adds an explicit assertion for effective PV settings
+  and makes the checksum manifest portable (relative path).
+- Earlier builds from identical pinned source revisions produced different
+  kernel digests. Bit-for-bit reproducibility remains **unproven**.
+- Real Xen boot and Dom0 lifecycle: not yet qualified; no physical Xen host
+  is connected to the project.
+- Worker status: idle readiness/lifecycle probe only, not a task executor.

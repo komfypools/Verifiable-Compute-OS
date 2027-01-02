@@ -40,22 +40,30 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 ## 2027-01-01 — Keep the Xen PV qualification guest alive
 
 - **Question / hypothesis:** A readiness-only guest that exits immediately is insufficient to exercise the destroy lifecycle of a running domain.
-- **Context:** Unikraft Xen x86_64 PV worker; pinned catalog-core and Unikraft source revisions; CI run 53219423804 passed the Python tests and Xen worker build.
-- **What was attempted:** Change the worker to print its readiness marker once, then remain idle using one-second sleeps. Extend the real-host smoke harness to verify that the same domain ID remains present after readiness and before destroy. Improve preflight output to report both Intel `vmx` and AMD `svm` flags without treating one vendor's absent flag as a failure.
-- **Commands / configuration:** CI runs `bash -n tools/xen_host_preflight.sh`, `python -m unittest discover -s tests -v`, and builds the pinned Unikraft Xen x86_64 artifact.
-- **Observed result:** Source changes committed for CI validation; no physical Xen host is attached, so guest boot and lifecycle remain unqualified until the host smoke test is run.
+- **Context:** Unikraft Xen x86_64 PV worker; pinned catalog-core and Unikraft source revisions.
+- **What was attempted:** Change the worker to print its readiness marker once, then remain idle using one-second sleeps. Extend the real-host smoke harness to verify that the same domain ID remains present after readiness and before destroy. Improve preflight output to report both Intel `vmx` and AMD `svm` flags.
+- **Observed result:** Worker source and host smoke harness were added. At this stage no physical Xen host was attached, so guest boot and lifecycle remained unqualified.
 - **Decision:** Keep the worker persistent but deliberately idle. Do not add task execution or receipt integration before real boot/lifecycle evidence.
-- **Follow-up:** Run the new artifact on the dedicated Debian/Xen Dom0 host; capture readiness, confirm stable domid, destroy, and verify absence.
-- **Confidence:** Source/build tests pending for this increment; real-host behavior untested.
+- **Confidence:** Build and host behavior not yet qualified at this stage.
 
-## 2027-01-02 — Use Unikraft scheduler sleep in the persistent PV worker
+## 2027-01-02 — Replace unsupported POSIX sleep with Unikraft scheduler sleep
 
-- **Question / hypothesis:** The first persistent-worker implementation used POSIX `sleep()`, but the selected Unikraft nolibc configuration does not declare that API.
-- **Context:** CI run 53220027821, branch head `b84ccc71eb094a04fd7f0e6cb95c8b1e8d1b93d7`; pinned Unikraft core `e5997419a9663a9595edf4aa57d721f37308fc8c`.
-- **What was attempted:** Inspect the pinned upstream `lib/uksched/include/uk/sched.h` and replace POSIX `sleep()` with `uk_sched_thread_sleep(1000000000ULL)`.
-- **Observed result:** The Python test job passed. The Unikraft worker build failed at compile time because `sleep` was implicitly declared by the selected nolibc configuration. The upstream scheduler header exposes `uk_sched_thread_sleep(__nsec)`; the worker now uses that API.
-- **Decision:** Use the Unikraft scheduler's own blocking sleep API rather than introducing a POSIX compatibility layer or a busy-spin loop.
-- **Follow-up:** Re-run CI on the corrected worker. Real Xen boot remains untested until a physical Dom0 is available.
-- **Confidence:** Failure reproduced in CI; API confirmed in the pinned upstream header; corrected build pending.
-- **Follow-up CI result:** The scheduler-sleep correction compiled successfully, but the build job then failed in a post-build Kconfig assertion. The assertion used exact matching against an indented Kconfig line, so the leading tab caused a false negative. The check now accepts leading whitespace while still requiring the exact setting. This was a CI validation-script defect, not a worker compile failure.
+- **Question / hypothesis:** The selected Unikraft nolibc configuration does not provide POSIX `sleep()`; use the scheduler's blocking sleep API instead.
+- **Context:** Pinned Unikraft core `e5997419a9663a9595edf4aa57d721f37308fc8c`; CI run 53220027821.
+- **What was attempted:** Inspect the pinned upstream scheduler header and use `uk_sched_thread_sleep(1000000000ULL)`.
+- **Observed result:** The first CI attempt failed at compile time on implicit declaration of `sleep`. The corrected scheduler API compiled successfully. A later CI assertion failed because it did not tolerate leading whitespace in a Kconfig default line; that assertion was corrected.
+- **Decision:** Use the Unikraft scheduler sleep API, not a POSIX compatibility layer or busy-spin loop.
+- **Evidence:** [Corrected worker build CI](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53233221311), commit `be2d871d95c38e22d826e8ae8b411bd295e68f2d`.
+- **Follow-up:** Build and Python test jobs both passed. The ELF is 64-bit x86-64, includes `.note.Xen`, and embeds the readiness marker. Binary SHA-256: `689f06f86ae7d503736f4f0bc2e33eb8375d7153032384726727343dcd5e452b`. Downloaded artifact configuration includes `CONFIG_XEN_PV=y`.
+- **Limits:** No real Xen Dom0 boot or lifecycle test has run. Build success does not prove runtime compatibility, isolation, or resource enforcement.
+- **Confidence:** Source build and artifact inspection reproduced; real-host boot untested.
 
+## 2027-01-02 — Assert effective PV mode and portable artifact digest
+
+- **Question / hypothesis:** Checking Kconfig defaults alone does not prove the generated build actually selected PV; checksum manifests should not embed ephemeral runner paths.
+- **Context:** Successful artifact from CI run 53233221311, branch commit `be2d871d95c38e22d826e8ae8b411bd295e68f2d`.
+- **What was attempted:** Add CI assertions for `CONFIG_XEN_PV=y` and reject `CONFIG_XEN_HVMLITE=y` in the generated `.config`. Generate `SHA256SUMS` from within the artifact directory so the manifest records a relative filename.
+- **Observed result:** The downloaded artifact's `.config` already contains `CONFIG_XEN_PV=y`; the earlier workflow had not explicitly asserted it. The earlier checksum manifest included an absolute ephemeral runner path.
+- **Decision:** Make the effective configuration assertion and relative checksum path part of the next CI build.
+- **Follow-up:** Run CI on the new commit and verify the artifact manifest.
+- **Confidence:** Defects observed in the downloaded artifact; correction pending CI.
