@@ -8,7 +8,8 @@ with the app entry point replaced by VCOS's readiness-only worker:
 
 `VCOS_WORKER_READY protocol=1`
 
-The worker is not connected to task execution, receipts, or the Dom0 adapter.
+The worker remains alive after printing readiness, sleeping between iterations to avoid
+busy-spinning. It is still not connected to task execution, receipts, or the Dom0 adapter.
 
 ## Guest mode: explicit Xen PV
 
@@ -63,8 +64,8 @@ The repository includes `tools/xen_host_smoke.py`. It generates a minimal
 administrator-owned **PV** domain config (one vCPU, 64 MiB by default, no disks,
 NICs, or passthrough devices), asks the Dom0 adapter to create the domain paused,
 attaches to its Xen console, unpauses it, and requires the exact readiness marker.
-It then destroys the domain if it is still present and independently checks
-that the domain name is absent.
+It then confirms the domain is still present under the same domid after readiness,
+destroys it, and independently checks that the domain name is absent.
 
 On a disposable x86_64 Xen Dom0, after downloading and extracting the CI artifact:
 
@@ -81,9 +82,8 @@ needs permission to invoke the Xen toolstack. A manually dispatched workflow,
 self-hosted runner labelled `xen-dom0`; it downloads an artifact from a prior
 successful build run and preserves the JSON evidence. Register only a disposable,
 trusted Xen Dom0 for that label, and never run untrusted pull-request code on this
-privileged runner. The smoke test is intentionally a one-shot boot probe: the
-current worker prints its marker and exits; it is not yet a persistent
-task-processing loop. Retain the JSON result and Dom0/Xen version information
+privileged runner. The smoke test is a persistent-idle-worker boot/lifecycle probe: the worker
+prints its marker and remains alive, but it is not yet a task-processing loop. Retain the JSON result and Dom0/Xen version information
 with the test evidence.
 
 ## What this does not prove
@@ -98,7 +98,8 @@ teardown under failure. No task-supplied code is executed.
 - Artifact: [vcos-worker-xen-x86_64](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53062669856/artifacts/18369664396), artifact ID 18369664396.
 - Kernel SHA-256: `8b077379be8a13facdbbe5d49ed43bb4d66807db2a85987593bce01160add7a0`.
 - CI inspected the output as ELF64 little-endian x86-64 `ET_EXEC`, confirmed a `.note.Xen` section, and found the embedded readiness marker.
-- The next CI run will additionally assert the generated PV configuration.
+- CI run 53219423804 passed both the Python test job and Xen worker build job.
+  The generated PV mode is checked against the pinned Unikraft Kconfig defaults.
 - Earlier successful builds from identical pinned source revisions produced different kernel digests. Bit-for-bit reproducibility remains **unproven**.
 - Real Xen boot: requires an actual Xen host; not claimed.
 - Dom0 lifecycle integration: not yet implemented.

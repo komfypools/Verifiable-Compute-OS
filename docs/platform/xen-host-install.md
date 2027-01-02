@@ -29,7 +29,7 @@ cd Verifiable-Compute-OS
 sudo bash tools/xen_host_preflight.sh
 ```
 
-The script is read-only. It reports CPU flags (including `vmx`), memory, disks, firmware mode, and system/board information where available. Save its output. If `vmx` is absent, that alone cannot distinguish an old CPU from virtualization disabled in firmware; inspect BIOS setup for **Intel Virtualization Technology / VT-x** before concluding it is unsupported.
+The script is read-only. It reports architecture, both Intel `vmx` and AMD `svm` flags, memory, disks, firmware mode, and system/board information where available. Save its output. A missing flag is not proof that the CPU lacks the feature: it may be disabled in firmware, and the other vendor's flag is not applicable. For this initial PV guest, VT-x/AMD-V is not required. The host itself must still be supported by the selected Xen release.
 
 ## Stage 1 — install Debian Dom0
 
@@ -74,8 +74,8 @@ A successful compile is not a successful boot. Do not claim guest isolation, res
 
 ## Fallback decisions
 
-- **VT-x present but disabled:** enable it in BIOS/UEFI, save, reboot, and rerun preflight.
-- **VT-x absent, but 64-bit CPU and PV guest support are available:** qualify the existing Unikraft PV artifact. If the current artifact is not actually PV, build an explicit PV configuration and prove it on hardware before proceeding.
+- **VT-x/AMD-V present but disabled:** enable it in BIOS/UEFI if possible. This is useful for future HVM/PVH guests, but not required for the current PV worker.
+- **VT-x/AMD-V absent or unavailable:** if the CPU is 64-bit and the selected Xen release supports the platform, continue qualifying the explicit PV worker. Do not infer Xen host compatibility solely from the guest's PV mode.
 - **CPU is not 64-bit or cannot boot the selected Xen release:** this machine is not a viable x86_64 Xen Dom0 host. Keep developing the toolstack and PV/HVM artifacts in CI, and use another compatible desktop/server for runtime qualification.
 - **Only 8 GiB RAM:** continue with one minimal worker at a time; defer concurrency and memory-pressure qualification.
 

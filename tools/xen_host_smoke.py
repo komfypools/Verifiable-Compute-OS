@@ -149,6 +149,14 @@ def main() -> int:
             raise error[0]
         if READY not in console_result.get("output", b""):
             raise RuntimeError("readiness marker missing from console output")
+        # The guest must still be alive after announcing readiness. A worker
+        # that prints and exits would not qualify the destroy lifecycle.
+        running_domid = adapter.domid(name)
+        if running_domid != domain.domid:
+            raise RuntimeError(
+                f"guest did not remain alive after readiness: expected domid "
+                f"{domain.domid}, observed {running_domid}"
+            )
         output = console_result["output"].decode("utf-8", errors="replace")
         return_data = {
             "result": "PASS",

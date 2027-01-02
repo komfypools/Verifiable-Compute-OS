@@ -15,15 +15,25 @@ else
   printf 'systemd-detect-virt unavailable\n'
 fi
 
-section "CPU"
+section "CPU and Xen host mode"
 if command -v lscpu >/dev/null 2>&1; then lscpu; else cat /proc/cpuinfo; fi
+if [ "$(getconf LONG_BIT 2>/dev/null || echo unknown)" = "64" ]; then
+  echo "Userspace ABI: 64-bit"
+else
+  echo "Userspace ABI: not confirmed as 64-bit"
+fi
 if grep -qw vmx /proc/cpuinfo; then
   echo "Intel VT-x flag: PRESENT (visible to this OS)"
 else
-  echo "Intel VT-x flag: NOT VISIBLE (CPU may lack VT-x or firmware may have it disabled)"
+  echo "Intel VT-x flag: NOT VISIBLE (not applicable on AMD; may be absent or firmware-disabled on Intel)"
 fi
 if grep -qw svm /proc/cpuinfo; then
   echo "AMD-V flag: PRESENT (visible to this OS)"
+else
+  echo "AMD-V flag: NOT VISIBLE (not applicable on Intel; may be absent or firmware-disabled on AMD)"
+fi
+if grep -qw hypervisor /proc/cpuinfo; then
+  echo "CPU reports a hypervisor-present flag; this may be a VM rather than bare metal."
 fi
 
 section "Memory"

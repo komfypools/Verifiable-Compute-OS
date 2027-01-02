@@ -36,3 +36,14 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 - State what each test does not establish.
 - Never turn a benchmark into a security claim.
 - Never turn a successful demo into a production-readiness claim.
+
+## 2027-01-01 — Keep the Xen PV qualification guest alive
+
+- **Question / hypothesis:** A readiness-only guest that exits immediately is insufficient to exercise the destroy lifecycle of a running domain.
+- **Context:** Unikraft Xen x86_64 PV worker; pinned catalog-core and Unikraft source revisions; CI run 53219423804 passed the Python tests and Xen worker build.
+- **What was attempted:** Change the worker to print its readiness marker once, then remain idle using one-second sleeps. Extend the real-host smoke harness to verify that the same domain ID remains present after readiness and before destroy. Improve preflight output to report both Intel `vmx` and AMD `svm` flags without treating one vendor's absent flag as a failure.
+- **Commands / configuration:** CI runs `bash -n tools/xen_host_preflight.sh`, `python -m unittest discover -s tests -v`, and builds the pinned Unikraft Xen x86_64 artifact.
+- **Observed result:** Source changes committed for CI validation; no physical Xen host is attached, so guest boot and lifecycle remain unqualified until the host smoke test is run.
+- **Decision:** Keep the worker persistent but deliberately idle. Do not add task execution or receipt integration before real boot/lifecycle evidence.
+- **Follow-up:** Run the new artifact on the dedicated Debian/Xen Dom0 host; capture readiness, confirm stable domid, destroy, and verify absence.
+- **Confidence:** Source/build tests pending for this increment; real-host behavior untested.
