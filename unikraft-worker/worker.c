@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <unistd.h>
+#include <uk/sched.h>
 
 /*
  * Minimal persistent Xen PV guest used to qualify boot and teardown.
@@ -10,9 +10,8 @@ int main(void)
     puts("VCOS_WORKER_READY protocol=1");
     fflush(stdout);
 
-    /* Stay alive after readiness so Dom0 can verify a running domain before
-       exercising the destroy path. sleep() avoids a busy-spin test guest. */
+    /* Unikraft's scheduler sleep blocks this thread instead of busy-spinning. */
     for (;;) {
-        (void)sleep(1);
+        uk_sched_thread_sleep(1000000000ULL);
     }
 }

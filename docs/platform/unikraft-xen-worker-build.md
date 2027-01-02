@@ -8,8 +8,9 @@ with the app entry point replaced by VCOS's readiness-only worker:
 
 `VCOS_WORKER_READY protocol=1`
 
-The worker remains alive after printing readiness, sleeping between iterations to avoid
-busy-spinning. It is still not connected to task execution, receipts, or the Dom0 adapter.
+The worker remains alive after printing readiness, using Unikraft's scheduler sleep between iterations to avoid
+busy-spinning. The worker does not depend on POSIX `sleep()`, which is not
+provided by the selected Unikraft nolibc configuration. It is still not connected to task execution, receipts, or the Dom0 adapter.
 
 ## Guest mode: explicit Xen PV
 

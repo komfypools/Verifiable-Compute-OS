@@ -47,3 +47,13 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 - **Decision:** Keep the worker persistent but deliberately idle. Do not add task execution or receipt integration before real boot/lifecycle evidence.
 - **Follow-up:** Run the new artifact on the dedicated Debian/Xen Dom0 host; capture readiness, confirm stable domid, destroy, and verify absence.
 - **Confidence:** Source/build tests pending for this increment; real-host behavior untested.
+
+## 2027-01-02 — Use Unikraft scheduler sleep in the persistent PV worker
+
+- **Question / hypothesis:** The first persistent-worker implementation used POSIX `sleep()`, but the selected Unikraft nolibc configuration does not declare that API.
+- **Context:** CI run 53220027821, branch head `b84ccc71eb094a04fd7f0e6cb95c8b1e8d1b93d7`; pinned Unikraft core `e5997419a9663a9595edf4aa57d721f37308fc8c`.
+- **What was attempted:** Inspect the pinned upstream `lib/uksched/include/uk/sched.h` and replace POSIX `sleep()` with `uk_sched_thread_sleep(1000000000ULL)`.
+- **Observed result:** The Python test job passed. The Unikraft worker build failed at compile time because `sleep` was implicitly declared by the selected nolibc configuration. The upstream scheduler header exposes `uk_sched_thread_sleep(__nsec)`; the worker now uses that API.
+- **Decision:** Use the Unikraft scheduler's own blocking sleep API rather than introducing a POSIX compatibility layer or a busy-spin loop.
+- **Follow-up:** Re-run CI on the corrected worker. Real Xen boot remains untested until a physical Dom0 is available.
+- **Confidence:** Failure reproduced in CI; API confirmed in the pinned upstream header; corrected build pending.
