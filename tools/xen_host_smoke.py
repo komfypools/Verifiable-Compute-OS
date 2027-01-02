@@ -126,6 +126,7 @@ def main() -> int:
 
     adapter = XenXL(config_root, xl_path=xl_path)
     domain: Domain | None = None
+    passed_data: dict[str, object] | None = None
     try:
         domain = adapter.create_paused(name)
         console_result: dict[str, bytes] = {}
@@ -158,23 +159,41 @@ def main() -> int:
                 f"{domain.domid}, observed {running_domid}"
             )
         output = console_result["output"].decode("utf-8", errors="replace")
-        return_data = {
+
+        # A PASS record is not emitted until teardown and independent absence
+        # verification have both succeeded.
+        adapter.destroy(domain)
+        adapter.require_absent(name)
+        passed_data = {
             "result": "PASS",
             "domain": name,
             "domid_at_create": domain.domid,
+            "domid_after_readiness": running_domid,
             "guest_mode": "pv",
             "marker": READY.decode(),
             "console_tail": output[-2000:],
             "xl_info": xl_info,
             "kernel": str(kernel),
+            "lifecycle": [
+                "created_paused",
+                "unpaused",
+                "readiness_observed",
+                "same_domid_still_running",
+                "destroyed",
+                "absence_confirmed",
+            ],
         }
-        print(json.dumps(return_data, indent=2))
-        return 0
     finally:
         if domain is not None:
+            # Idempotent if the normal teardown above already succeeded.
             adapter.destroy(domain)
             adapter.require_absent(name)
         config_path.unlink(missing_ok=True)
+
+    if passed_data is None:
+        raise RuntimeError("smoke test ended without a qualification result")
+    print(json.dumps(passed_data, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

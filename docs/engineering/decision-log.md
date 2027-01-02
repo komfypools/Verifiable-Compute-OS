@@ -67,3 +67,13 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 - **Decision:** Make the effective configuration assertion and relative checksum path part of the next CI build.
 - **Follow-up:** Run CI on the new commit and verify the artifact manifest.
 - **Confidence:** Defects observed in the downloaded artifact; correction pending CI.
+
+## 2027-01-02 — Verify the PV artifact and make smoke-test PASS teardown-dependent
+
+- **Question / hypothesis:** The effective generated guest mode and artifact digest must be independently verifiable; a smoke test must not print PASS before teardown succeeds.
+- **Context:** Branch head `f68dacbb3670bce7ce0473525fa8712ff8ac3ece`; CI run 53234317818.
+- **Observed result:** Both CI jobs passed. Downloaded artifact ID 18439093084. Its generated config contains `CONFIG_PLAT_XEN=y`, `CONFIG_ARCH_X86_64=y`, and `CONFIG_XEN_PV=y`. The portable `SHA256SUMS` entry verified against the extracted kernel; SHA-256 `245eba63c2dacbeeb54dbfe4190b5c3a91003e3cc7d74be7dfffc376985d8e36`.
+- **Failure / root cause:** The host smoke harness printed a PASS JSON record before its `finally` block destroyed the guest. If teardown then failed, the workflow would fail but the output would already contain a misleading PASS.
+- **Decision:** Move PASS emission after explicit destroy and independent absence verification. Keep idempotent cleanup in `finally` for exceptional paths.
+- **Follow-up:** Run CI on this correction; actual Xen host execution remains required.
+- **Confidence:** Artifact configuration and digest independently verified; smoke-harness correction pending CI.

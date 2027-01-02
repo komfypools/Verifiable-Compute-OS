@@ -92,8 +92,15 @@ this privileged runner.
   a `.note.Xen` section, and found the embedded readiness marker.
 - The downloaded artifact's generated config independently confirmed
   `CONFIG_XEN_PV=y`, `CONFIG_PLAT_XEN=y`, and `CONFIG_ARCH_X86_64=y`.
-- The next CI increment adds an explicit assertion for effective PV settings
-  and makes the checksum manifest portable (relative path).
+- CI run [53234317818](https://github.com/komfypools/Verifiable-Compute-OS/actions/runs/53234317818)
+  passed both jobs after adding explicit effective-PV assertions and a relative-path
+  checksum manifest. Artifact ID: `18439093084`; checksum verification passed after
+  downloading and extracting the artifact. Binary SHA-256:
+  `245eba63c2dacbeeb54dbfe4190b5c3a91003e3cc7d74be7dfffc376985d8e36`.
+- The real-host smoke harness was tightened so it emits a PASS record only after
+  destroy and independent domain-absence verification succeed. Earlier code printed
+  PASS before its `finally` cleanup, which could have produced misleading success
+  output if teardown failed. This correction is awaiting CI.
 - Earlier builds from identical pinned source revisions produced different
   kernel digests. Bit-for-bit reproducibility remains **unproven**.
 - Real Xen boot and Dom0 lifecycle: not yet qualified; no physical Xen host
