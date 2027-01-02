@@ -57,3 +57,5 @@ This log records experiments, architectural decisions, failures, assumptions, ve
 - **Decision:** Use the Unikraft scheduler's own blocking sleep API rather than introducing a POSIX compatibility layer or a busy-spin loop.
 - **Follow-up:** Re-run CI on the corrected worker. Real Xen boot remains untested until a physical Dom0 is available.
 - **Confidence:** Failure reproduced in CI; API confirmed in the pinned upstream header; corrected build pending.
+- **Follow-up CI result:** The scheduler-sleep correction compiled successfully, but the build job then failed in a post-build Kconfig assertion. The assertion used exact matching against an indented Kconfig line, so the leading tab caused a false negative. The check now accepts leading whitespace while still requiring the exact setting. This was a CI validation-script defect, not a worker compile failure.
+
