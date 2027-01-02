@@ -1,121 +1,72 @@
 name: VCOS tests and Xen worker build
 on: [push, pull_request]
 jobs:
- test:
-  runs-on: ubuntu-latest
-  steps:
-   - uses: actions/checkout@v4
-   - uses: actions/setup-python@v5
-     with:
-      python-version: "3.12"
-   - run: python -m pip install -e .
-   - run: bash -n tools/xen_host_preflight.sh
-   - run: python -m unittest discover -s tests -v
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - run: bash -n tools/xen_host_preflight.sh
+      - run: python -m unittest discover -s tests -v
 
- build-xen-worker:
-  runs-on: ubuntu-latest
-  steps:
-   - uses: actions/checkout@v4
-   - name: Install Unikraft build dependencies
-     run: |
-      sudo apt-get update
-      sudo apt-get install -y --no-install-recommends build-essential flex bison libncurses-dev libyaml-dev uuid-runtime git
-   - name: Check out pinned Unikraft catalog-core example
-     env:
-      CATALOG_CORE_COMMIT: 2876cda0bfde0442f90ef0a7c7b9f234e5aaa92e
-      UNIKRAFT_COMMIT: e5997419a9663a9595edf4aa57d721f37308fc8c
-     run: |
-      git clone https://github.com/unikraft/catalog-core.git "$RUNNER_TEMP/catalog-core"
-      git -C "$RUNNER_TEMP/catalog-core" checkout "$CATALOG_CORE_COMMIT"
-      git clone https://github.com/unikraft/unikraft.git "$RUNNER_TEMP/catalog-core/repos/unikraft"
-      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" checkout "$UNIKRAFT_COMMIT"
-   - name: Build VCOS worker for Xen x86_64 PV
-     working-directory: ${{ runner.temp }}/catalog-core/c-hello
-     run: |
-      ./setup.sh
-      cp "$GITHUB_WORKSPACE/unikraft-worker/worker.c" hello.c
-      UK_DEFCONFIG="$PWD/.scripts/defconfig/xen.x86_64" make defconfig
-      touch Makefile.uk
-      make prepare
-      make -j"$(nproc)"
-      test -s workdir/build/c-hello_xen-x86_64
-      grep -qx 'CONFIG_PLAT_XEN=y' .config
-      grep -qx 'CONFIG_ARCH_X86_64=y' .config
-      KCONFIG="$RUNNER_TEMP/catalog-core/repos/unikraft/plat/xen/Config.uk"
-      grep -A3 '^config XEN_HVMLITE$' "$KCONFIG" | grep -Fq 'default n if (ARCH_X86_64 || ARCH_X86_32)'
-      grep -A3 '^config XEN_PV$' "$KCONFIG" | grep -Fq 'default n if XEN_HVMLITE'
-      grep -A3 '^config XEN_PV
-      mkdir -p "$GITHUB_WORKSPACE/dist"
-      {
-        echo 'CONFIG_PLAT_XEN=y'
-        echo 'CONFIG_ARCH_X86_64=y'
-        echo 'Kconfig: XEN_HVMLITE defaults off for x86_64'
-        grep -A3 '^config XEN_HVMLITE$' "$KCONFIG"
-        echo 'Kconfig: XEN_PV defaults on when XEN_HVMLITE is off'
-        grep -A3 '^config XEN_PV$' "$KCONFIG"
-      } | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
-      file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
-      readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
-      readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
-      strings workdir/build/c-hello_xen-x86_64 | grep -F 'VCOS_WORKER_READY protocol=1'
-      cp workdir/build/c-hello_xen-x86_64 "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
-      cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
-      sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
-      git -C "$RUNNER_TEMP/catalog-core" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/catalog-core.commit"
-      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/unikraft.commit"
-   - name: Upload Xen worker build artifacts
-     uses: actions/upload-artifact@v4
-     with:
-      name: vcos-worker-xen-x86_64
-      path: dist/
-      if-no-files-found: error
- "$KCONFIG" | grep -Eq '^[[:space:]]*default y
-      mkdir -p "$GITHUB_WORKSPACE/dist"
-      {
-        echo 'CONFIG_PLAT_XEN=y'
-        echo 'CONFIG_ARCH_X86_64=y'
-        echo 'Kconfig: XEN_HVMLITE defaults off for x86_64'
-        grep -A3 '^config XEN_HVMLITE$' "$KCONFIG"
-        echo 'Kconfig: XEN_PV defaults on when XEN_HVMLITE is off'
-        grep -A3 '^config XEN_PV$' "$KCONFIG"
-      } | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
-      file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
-      readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
-      readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
-      strings workdir/build/c-hello_xen-x86_64 | grep -F 'VCOS_WORKER_READY protocol=1'
-      cp workdir/build/c-hello_xen-x86_64 "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
-      cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
-      sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
-      git -C "$RUNNER_TEMP/catalog-core" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/catalog-core.commit"
-      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/unikraft.commit"
-   - name: Upload Xen worker build artifacts
-     uses: actions/upload-artifact@v4
-     with:
-      name: vcos-worker-xen-x86_64
-      path: dist/
-      if-no-files-found: error
-
-      mkdir -p "$GITHUB_WORKSPACE/dist"
-      {
-        echo 'CONFIG_PLAT_XEN=y'
-        echo 'CONFIG_ARCH_X86_64=y'
-        echo 'Kconfig: XEN_HVMLITE defaults off for x86_64'
-        grep -A3 '^config XEN_HVMLITE$' "$KCONFIG"
-        echo 'Kconfig: XEN_PV defaults on when XEN_HVMLITE is off'
-        grep -A3 '^config XEN_PV$' "$KCONFIG"
-      } | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
-      file workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
-      readelf -h workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
-      readelf -S workdir/build/c-hello_xen-x86_64 | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
-      strings workdir/build/c-hello_xen-x86_64 | grep -F 'VCOS_WORKER_READY protocol=1'
-      cp workdir/build/c-hello_xen-x86_64 "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
-      cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
-      sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
-      git -C "$RUNNER_TEMP/catalog-core" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/catalog-core.commit"
-      git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/unikraft.commit"
-   - name: Upload Xen worker build artifacts
-     uses: actions/upload-artifact@v4
-     with:
-      name: vcos-worker-xen-x86_64
-      path: dist/
-      if-no-files-found: error
+  build-xen-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Unikraft build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential flex bison libncurses-dev libyaml-dev uuid-runtime git
+      - name: Check out pinned Unikraft catalog-core example
+        env:
+          CATALOG_CORE_COMMIT: 2876cda0bfde0442f90ef0a7c7b9f234e5aaa92e
+          UNIKRAFT_COMMIT: e5997419a9663a9595edf4aa57d721f37308fc8c
+        run: |
+          git clone https://github.com/unikraft/catalog-core.git "$RUNNER_TEMP/catalog-core"
+          git -C "$RUNNER_TEMP/catalog-core" checkout "$CATALOG_CORE_COMMIT"
+          git clone https://github.com/unikraft/unikraft.git "$RUNNER_TEMP/catalog-core/repos/unikraft"
+          git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" checkout "$UNIKRAFT_COMMIT"
+      - name: Build VCOS worker for Xen x86_64 PV
+        working-directory: ${{ runner.temp }}/catalog-core/c-hello
+        run: |
+          ./setup.sh
+          cp "$GITHUB_WORKSPACE/unikraft-worker/worker.c" hello.c
+          UK_DEFCONFIG="$PWD/.scripts/defconfig/xen.x86_64" make defconfig
+          touch Makefile.uk
+          make prepare
+          make -j"$(nproc)"
+          KERNEL="workdir/build/c-hello_xen-x86_64"
+          test -s "$KERNEL"
+          grep -qx 'CONFIG_PLAT_XEN=y' .config
+          grep -qx 'CONFIG_ARCH_X86_64=y' .config
+          KCONFIG="$RUNNER_TEMP/catalog-core/repos/unikraft/plat/xen/Config.uk"
+          grep -A3 '^config XEN_HVMLITE$' "$KCONFIG" | grep -Fq 'default n if (ARCH_X86_64 || ARCH_X86_32)'
+          grep -A3 '^config XEN_PV$' "$KCONFIG" | grep -Fq 'default n if XEN_HVMLITE'
+          grep -A3 '^config XEN_PV$' "$KCONFIG" | grep -Eq '^[[:space:]]*default y$'
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          {
+            echo 'CONFIG_PLAT_XEN=y'
+            echo 'CONFIG_ARCH_X86_64=y'
+            echo 'Kconfig: XEN_HVMLITE defaults off for x86_64'
+            grep -A3 '^config XEN_HVMLITE$' "$KCONFIG"
+            echo 'Kconfig: XEN_PV defaults on when XEN_HVMLITE is off'
+            grep -A3 '^config XEN_PV$' "$KCONFIG"
+          } | tee "$GITHUB_WORKSPACE/dist/guest-mode.txt"
+          file "$KERNEL" | tee "$GITHUB_WORKSPACE/dist/kernel-file.txt"
+          readelf -h "$KERNEL" | tee "$GITHUB_WORKSPACE/dist/kernel-elf-header.txt"
+          readelf -S "$KERNEL" | tee "$GITHUB_WORKSPACE/dist/kernel-elf-sections.txt"
+          strings "$KERNEL" | grep -F 'VCOS_WORKER_READY protocol=1'
+          cp "$KERNEL" "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64"
+          cp .config "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64.config"
+          sha256sum "$GITHUB_WORKSPACE/dist/vcos-worker-xen-x86_64" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS"
+          git -C "$RUNNER_TEMP/catalog-core" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/catalog-core.commit"
+          git -C "$RUNNER_TEMP/catalog-core/repos/unikraft" rev-parse HEAD > "$GITHUB_WORKSPACE/dist/unikraft.commit"
+      - name: Upload Xen worker build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vcos-worker-xen-x86_64
+          path: dist/
+          if-no-files-found: error
